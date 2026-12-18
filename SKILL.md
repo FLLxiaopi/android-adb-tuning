@@ -27,7 +27,7 @@ description: >-
 ## 跨平台 & Shell 防坑铁律
 
 - **禁止在 PowerShell 5.1 里用 `adb shell "..."` 拼接 `$()`、`|` 或嵌套双引号**（会被本地 Shell 提前展开或吃掉引号导致语法错误）。复杂命令一律通过 Python `subprocess.run([adb, "shell", ...])` 执行，并加 `flush=True` / `python -u`。
-- **Android `toybox` 限制**：不支持 `sort -h`（改用 `du -sk`/`du -sm` + `sort -nr`），不支持 `find -ls`。
+- **Android `toybox` 限制**：不支持 `sort -h`（改用 `du -sk`/`du -sm` + `sort -nr`），不支持 `find -ls`；`du -sm` 按单文件向上取整到整 MiB，累加和通常会比 `df` 实际释放增量略大几 MiB。
 - **Android 11–16 包路径正则**：`pm list packages -3 -f -i -U` 路径含 Base64 `==`（如 `~~xxx==/pkg-yyy==/base.apk=pkg`），必须锚定 `\.apk=([^\s]+)`，禁贪婪 `(.+?)=`。
 - **隐藏目录盲区**：`*` 不匹配 `.` 开头目录，排查体积务必带 `.[!.]*`（`du -sm dir/.[!.]* dir/*`）。
 
@@ -48,7 +48,7 @@ python -u ./scripts/android_diag.py
 ```
 
 **按 80/20 法则重点看 5 个指标**：
-- **虚拟内存 / 内存融合（最常见卡顿元凶）**：物理 RAM `≥12 GB` 时若 `Swap` 极大且已用数 GB，同时存在内核写回线程飙高（如 vivo `[zhpd]`、小米/三星/OPPO 对应 swap 写回进程）或 `load average` 异常高，**关闭内存融合/内存扩展并重启**通常是收益第一项。
+- **虚拟内存 / 内存融合（最常见卡顿元凶，切勿单凭 `SwapTotal` 误判）**：非 Root 下 `/proc/swaps` 通常报 `Permission denied`，且多数厂商即使关闭闪存扩展也会配置 `ZRAM ≈ 1.0× RAM`。**仅凭 `SwapTotal` 和已用量无法单判内存扩展是否开启**——必须结合各厂商属性（如小米 `persist.miui.extm.enable`）、内核写回线程 CPU 飙高（如 vivo `[zhpd]`）、高 `load average` 与磁盘高占用综合判断，并引导用户在手机设置中肉眼核实。确认开启且物理 RAM `≥12 GB` 时，**关闭并重启**通常是收益第一项。
 - **存储红线**：`/data` 占用 `>85%` 会触发 UFS SLC 缓外写入与 F2FS GC 写放大，导致大 App 冷启动同步 I/O 假死；目标压到 **`<75%`（留 ≥25% 空闲）**。对比 `df` 总已用与 `/sdcard` 总和，定界大头是相册/下载还是 `/data/data` 应用私有数据（微信/抖音等）。
 - **温控与常驻大户**：区分过热降频 vs 内存挤压/I/O 阻塞；列出 Top RAM 常驻的厂商组件、AI 助手与无代理时空转重连的 GMS/Play 进程。
 - **ART 编译状态**：检查高频 App 与第三方 App 中停留在 `verify` / `run-from-apk` 的比例。
@@ -77,7 +77,8 @@ settings put global ble_scan_always_enabled 0
 **D. 定向 ART 编译（避免盲目全量）**
 - **中小型高频延迟敏感 App**（如相机、支付宝、常用支付/工具）：可用 `-m speed -f` 全编译（约 15–180s）。
 - **超大型巨无霸 App**（如抖音、微信、淘宝，尤其剩余空间 `<20%` 时）：**优先用 `-m speed-profile -f`**（约 10–80s，按热路径编译且省空间）。**避免**对抖音/微信跑 `-m speed -f`（易耗时 5–7 分钟、吃 1GB+ 临时空间/内存并被 `artd` 中止）。
-- **Android 14–16 ART 预期行为**：无近期 `.prof` 运行档案的低频 App，执行 `speed-profile -f` 返回 `Success` 后仍会保持 `verify` / `run-from-apk`，属正常省空间行为，**切勿误报已升级**；若用户点名想强提某个低频 App 再单独跑 `-m speed -f`。
+- **跳过调试版应用**：批量编译前先排除带 `DEBUGGABLE` 标记的开发/调试包（`android_diag.py` 会列出），避免破坏开发者调试运行态。
+- **Android 14–16 ART 预期行为与单包回读**：**无近期 `.prof` 运行档案的低频 App 或刚更新完尚未合并 `.prof` 的高频 App**（可查 `lastUpdateTime` 区分），执行 `speed-profile -f` 返回 `Success` 后仍会保持 `verify` / `run-from-apk`，属正常省空间行为，**切勿误报已升级**；单包回读优先用更轻快的 `pm art dump <pkg>`。若用户点名想强提某个包，再单独评估 `-m speed -f`。
 
 ### Phase 3 — 分级停用与后台压制（需用户确认）
 将候选包按风险分为 3 档呈现（附实测 RSS、功能影响、关联依赖）：
@@ -95,7 +96,7 @@ settings put global ble_scan_always_enabled 0
    （并提示用户在系统原生设置里关闭对应开关，如桌面负一屏；未来升大版本 OTA 前建议先恢复已停用的厂商包。）
 
 ### Phase 4 — 验收、回滚与收尾
-1. 实测回读所有变更：`settings get`、`df -h`、`dumpsys package dexopt`、`pm list packages --user 0 -d`、`ps` 残留检查、`am get-standby-bucket`、`cmd appops get`。
+1. 实测回读所有变更：`settings get`、`df -h`、`pm art dump <pkg>`（或 `dumpsys package dexopt`）、`pm list packages --user 0 -d`、`ps` 残留检查、`am get-standby-bucket`、`cmd appops get`。如需量化冷启动改善，可在优化前后各跑 `am start-activity -W` 对比 `TotalTime`；**未实测耗时则如实说明，切勿声称已量化提速**。
 2. 输出**调优前后对比表** + **精确一键回滚命令**（仅含实际生效项）：
    ```bash
    # 还原系统开关

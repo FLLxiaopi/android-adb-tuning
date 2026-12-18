@@ -86,7 +86,11 @@ def main():
     _, mem_df, _ = sh(
         adb,
         "df -h /data /storage/emulated 2>/dev/null || df -h; echo '---MEM---'; free -m; "
-        "grep -E 'MemTotal|MemAvailable|Cached|SwapTotal|SwapFree|Slab|SUnreclaim' /proc/meminfo",
+        "grep -E 'MemTotal|MemAvailable|Cached|SwapTotal|SwapFree|Slab|SUnreclaim' /proc/meminfo; "
+        "echo '---OEM RAM EXPANSION HINTS (verify in Settings; SwapTotal includes ZRAM)---'; "
+        "getprop | grep -iE 'extm|memfusion|ram_expand|ram_plus|hybridswap|swapfile|zram\\.' | head -n 25; "
+        "settings list global | grep -iE 'extm|memfusion|ram_expand|ram_plus' | head -n 10; "
+        "settings list system | grep -iE 'extm|memfusion|ram_expand|ram_plus' | head -n 10",
     )
     log(mem_df)
 
@@ -167,7 +171,17 @@ def main():
     )
     log(sd)
 
-    log("\n=== 8. KEY COMPANION APPS & RECENT ANR ===")
+    log("\n=== 8. DEBUGGABLE APPS, COMPANION APPS & RECENT ANR ===")
+    _, dbg_raw, _ = sh(adb, "dumpsys package packages | grep -E 'Package \\[|DEBUGGABLE'", timeout=45)
+    dbg_pkgs = []
+    last_pkg = None
+    for line in dbg_raw.splitlines():
+        pm = re.search(r"Package \[([^\]]+)\]", line)
+        if pm:
+            last_pkg = pm.group(1)
+        elif "DEBUGGABLE" in line and last_pkg in pkg3:
+            dbg_pkgs.append(last_pkg)
+    log(f"Debuggable 3rd-party apps (skip during batch compile): {sorted(set(dbg_pkgs)) or 'NONE'}")
     _, extra, _ = sh(
         adb,
         "pm list packages | grep -E 'googlequicksearchbox|apps\\.bard|android\\.gms|android\\.vending' | sort; "

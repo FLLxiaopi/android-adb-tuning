@@ -5,7 +5,7 @@
 | 厂商 / 系统 | 关闭路径（物理内存 ≥12 GB 推荐关闭后重启） | 典型写回线程 / 备注 |
 |---|---|---|
 | **vivo / iQOO（OriginOS）** | `设置 → 运存与存储空间 → 内存融合` | `[zhpd]`；OriginOS 对 `pm disable-user` 拦截较严，被拦包改用待机桶 + `RUN_ANY_IN_BACKGROUND ignore` |
-| **小米 / Redmi（HyperOS / MIUI）** | `设置 → 更多设置 → 内存扩展` | 开启 ADB 修改需同开「USB 调试（安全设置）」 |
+| **小米 / Redmi（HyperOS / MIUI）** | `设置 → 更多设置 → 内存扩展` | 可参考 `persist.miui.extm.enable`（注意 `SwapTotal` 含 ZRAM，勿单判）；修改 `settings`/`appops` 需同开「USB 调试（安全设置）」。*HyperOS 3 / Android 16 已完成只读诊断与废包清理部分实测* |
 | **OPPO / 一加 / 真我（ColorOS）** | `设置 → 关于本机 → 运行内存 → 内存拓展` | 开发者选项需同步开「禁止权限监控」以完整执行 `appops` |
 | **三星（One UI）** | `设置 → 设备维护 → 内存 → RAM Plus` | 可直接关闭或降为最低 |
 | **华为 / 荣耀** | 多为系统自动调度（部分机型无手动开关） | 重点优化存储空间 `<75%` 与「应用启动管理」 |

@@ -22,15 +22,16 @@
 
 | 状态 | 机型 / 系统范围 | 说明与注意事项 |
 |---|---|---|
-| ✅ **已实机验证** | **iQOO Neo7 SE**（OriginOS / Android 16，天玑 8200） | 已完整验证只读诊断、关闭内存融合前后对比、系统参数调优、定向 ART 编译、隐藏缓存精准清理、分级停用与厂商拦截降级（待机桶 + `RUN_ANY_IN_BACKGROUND ignore`）、APK v2/v3 签名核验 |
+| ✅ **已完整实机验证** | **iQOO Neo7 SE**（OriginOS / Android 16，天玑 8200，Antigravity） | 已完整验证只读诊断、关闭内存融合前后对比、系统参数调优、定向 ART 编译、隐藏缓存精准清理、分级停用与厂商拦截降级（待机桶 + `RUN_ANY_IN_BACKGROUND ignore`）、APK v2/v3 签名核验 |
+| 🟡 **部分实机验证** | **小米 13 Ultra**（HyperOS 3 / Android 16，16 GB RAM，Codex） | 已验证跨 Agent（Codex）直接导入、`android_diag.py` 全只读诊断（165 个第三方包 DexOpt 分布）、`Download/WeiXin` 残留 APK 清理与核验、`pm art dump` 单包回读；**未测**修改 `settings`/停用预装/`appops`/安全巡检/拍照定界 |
 | 🟡 **理论兼容（未实机验证）** | **vivo / iQOO**（OriginOS / Funtouch OS） | 与实测机型同源，预装包参考清单最为直接；OriginOS 对 `pm disable-user` 拦截较严，脚本与 SOP 已内置平滑降级方案 |
-| 🟡 **理论兼容（未实机验证）** | **小米 / Redmi**（HyperOS / MIUI） | 修改部分 `settings` / `appops` 前需同步开启「开发者选项 → USB 调试（安全设置）」；内存扩展路径见 `references/oem-and-tools.md` |
+| 🟡 **理论兼容（未实机验证）** | **其他小米 / Redmi**（HyperOS / MIUI） | 修改部分 `settings` / `appops` 前需同步开启「开发者选项 → USB 调试（安全设置）」；内存扩展可结合 `persist.miui.extm.enable` 与设置页核实 |
 | 🟡 **理论兼容（未实机验证）** | **OPPO / 一加 / 真我**（ColorOS / OxygenOS） | 开发者选项需同步开启「禁止权限监控」以完整执行 `appops`；包名与 OriginOS 不同，需以脚本实测输出为准 |
 | 🟡 **理论兼容（未实机验证）** | **三星**（One UI） | 内存扩展对应 `RAM Plus`；预装包名以 `com.samsung.*` / `com.sec.*` 为主 |
 | 🟡 **理论兼容（未实机验证）** | **Google Pixel / 类原生 AOSP / 荣耀 MagicOS** | 标准 AOSP 命令通用；荣耀 MagicOS 底层仍基于 AOSP，预装包以 `com.hihonor.*` 为主 |
 | ⚠️ **系统版本要求** | 推荐 **Android 11 – 16** | `cached_apps_freezer` 需 Android 11+；`cmd role` 与部分 `artd/dexopt` 行为需 Android 10+；Android 9 及以下仅部分只读与基础参数可用 |
 
-> **诚实说明**：目前仅在 **iQOO Neo7 SE（OriginOS / Android 16）** 完成端到端实机验证，`references/oem-and-tools.md` 中的包名精简示例也以 OriginOS 为主。其他厂商机型因预装包名与 `PackageManagerService` 限制策略不同，执行停用前请务必以诊断脚本采集的真实 `appId/sharedUser` 与 [UAD-ng](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) 分级清单为准。**欢迎通过 Issue / PR 提交更多机型的实测反馈！**
+> **诚实说明**：目前已完成端到端实机验证的机型为 **iQOO Neo7 SE（OriginOS / Android 16，Antigravity）**；**小米 13 Ultra（HyperOS 3 / Android 16，Codex）** 已完成只读诊断、残留 APK 清理与 `pm art dump` 部分验证（同时确认 Skill 可无缝移植至 **Codex**）。`references/oem-and-tools.md` 中的包名精简示例以 OriginOS 为主，其他厂商机型执行停用前请务必以诊断脚本采集的真实 `appId/sharedUser` 与 [UAD-ng](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) 分级清单为准。**欢迎通过 Issue / PR 提交更多机型的实测反馈！**
 
 ### 2. 是否支持鸿蒙系统（HarmonyOS）？
 
@@ -58,7 +59,8 @@
 ```text
 android-adb-tuning/
 ├── SKILL.md                      # Skill 主入口：安全红线、防坑铁律与 4 阶段标准 SOP
-├── README.md                     # 项目说明、兼容性矩阵与安装用法
+├── README.md                     # 项目说明（简体中文）
+├── README.en.md                  # 项目说明（English）
 ├── LICENSE                       # MIT 开源协议
 ├── scripts/
 │   ├── android_diag.py           # 只读性能诊断脚本（存储/内存/Swap/温控/CPU/DexOpt/缓存/角色）
@@ -107,9 +109,8 @@ npx skills add FLLxiaopi/android-adb-tuning
 
 ### 方式三：手动下载 ZIP
 
-1. 点击本页右上角 **Code → Download ZIP**（或访问 [main.zip](https://github.com/FLLxiaopi/android-adb-tuning/archive/refs/heads/main.zip)）。
-2. 解压并将文件夹重命名为 `android-adb-tuning`（确保 `SKILL.md` 位于其下一级根目录）。
-3. 移动到 `~/.agents/skills/`（Windows 为 `C:\Users\<你的用户名>\.agents\skills\`）。
+1. 前往 [Releases](https://github.com/FLLxiaopi/android-adb-tuning/releases) 下载打包好的 `android-adb-tuning-skill.zip`（或点击本页右上角 **Code → Download ZIP** 并将解压目录重命名为 `android-adb-tuning`）。
+2. 确保 `SKILL.md` 位于 `android-adb-tuning/` 下一级根目录，将其移动到 `~/.agents/skills/`（Windows 为 `C:\Users\<你的用户名>\.agents\skills\`）。
 
 ### 使用方法
 
