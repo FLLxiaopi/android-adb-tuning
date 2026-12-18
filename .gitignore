@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+*.apk
+*.cer
+.DS_Store
+Thumbs.db
