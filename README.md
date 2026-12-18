@@ -1,5 +1,7 @@
 # android-adb-tuning
 
+**简体中文** | [English](./README.en.md)
+
 > **免 Root、证据驱动的安卓手机 ADB 性能诊断、调优与安全巡检 Agent Skill**  
 > *Evidence-driven, non-root Android phone performance diagnosis, safe ADB tuning, surgical cache cleanup, camera blur triage, and optional read-only malware audit skill — portable across AI coding agents (Antigravity, Claude Code, Codex, Cursor) and OSes (Windows / macOS / Linux).*
 
